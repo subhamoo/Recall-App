@@ -1,0 +1,6 @@
+{
+  "name": "Recall",
+  "description": "An AI-powered second brain to capture, summarize, and ask questions about your saved content.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
