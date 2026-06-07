@@ -13,6 +13,7 @@ export interface BaseVaultItem {
   lastAccessed: number;
   progress: number; // For continue learning (0 to 100)
   completed: boolean;
+  readLater?: boolean;
   summary?: string;
   transcript?: string;
   bodyContent?: string;
@@ -47,6 +48,7 @@ export interface UserProfile {
   plan: 'free' | 'pro';
   theme: 'dark' | 'light' | 'system';
   colorTheme: 'purple' | 'blue' | 'green' | 'orange' | 'pink';
+  captureGoal?: number;
 }
 
 export interface AppNotification {

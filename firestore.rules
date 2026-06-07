@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Entity structure validation helpers
+    function isValidUserProfile(data) {
+      return data.uid is string && data.uid.size() <= 128
+          && data.name is string && data.name.size() <= 100
+          && data.email is string && data.email.size() <= 200
+          && data.photoURL is string && data.photoURL.size() <= 1000
+          && data.createdAt is int
+          && data.plan in ['free', 'pro']
+          && data.theme in ['dark', 'light', 'system']
+          && data.colorTheme in ['purple', 'blue', 'green', 'orange', 'pink'];
+    }
+
+    function isValidBaseVaultItem(data) {
+      return data.id is string && data.id.size() <= 128
+          && data.userId is string && data.userId.size() <= 128
+          && data.title is string && data.title.size() <= 500
+          && data.type in ['video', 'website', 'text']
+          && data.sourceType in ['youtube', 'instagram', 'website', 'text']
+          && data.status is string && data.status.size() <= 50
+          && data.createdAt is int
+          && data.lastAccessed is int
+          && data.progress is int && data.progress >= 0 && data.progress <= 100
+          && data.completed is bool
+          && (!('readLater' in data) || data.readLater is bool)
+          && data.tags is list && data.tags.size() <= 50;
+    }
+
+    function isValidCollection(data) {
+      return data.id is string && data.id.size() <= 128
+          && data.name is string && data.name.size() <= 100
+          && data.color is string && data.color.size() <= 50
+          && data.itemCount is int
+          && data.createdAt is int;
+    }
+
+    function isValidAppNotification(data) {
+      return data.id is string && data.id.size() <= 128
+          && data.title is string && data.title.size() <= 200
+          && data.description is string && data.description.size() <= 1000
+          && data.type is string && data.type.size() <= 100
+          && data.timestamp is int
+          && data.read is bool;
+    }
+
+    function isValidChatMessage(data) {
+      return data.id is string && data.id.size() <= 128
+          && data.role in ['user', 'model']
+          && data.content is string && data.content.size() <= 10000
+          && data.timestamp is int;
+    }
+
+    // Rules for individual paths
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming());
+      allow update: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming()) && (
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'photoURL', 'plan', 'theme', 'colorTheme'])
+      );
+      allow delete: if false; // Profiles cannot be deleted over API client
+
+      // Subcollections belonging to user
+      match /vaultItems/{itemId} {
+        allow get, list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(itemId) && isValidBaseVaultItem(incoming()) && incoming().userId == userId;
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(itemId) && isValidBaseVaultItem(incoming()) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'progress', 'completed', 'lastAccessed', 'summary', 'transcript', 'bodyContent', 'originalText', 'tags', 'collectionId', 'status', 'thumbnailUrl', 'readLater'])
+        );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(itemId);
+      }
+
+      match /collections/{collectionId} {
+        allow get, list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(collectionId) && isValidCollection(incoming());
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(collectionId) && isValidCollection(incoming()) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'color', 'itemCount'])
+        );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(collectionId);
+      }
+
+      match /notifications/{notifId} {
+        allow get, list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(notifId) && isValidAppNotification(incoming());
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(notifId) && isValidAppNotification(incoming()) && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['read'])
+        );
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(notifId);
+      }
+
+      match /chatHistory/{chatId} {
+        allow get, list: if isOwner(userId) && isValidId(userId);
+        allow create: if isOwner(userId) && isValidId(userId) && isValidId(chatId) && isValidChatMessage(incoming());
+        allow update: if isOwner(userId) && isValidId(userId) && isValidId(chatId) && isValidChatMessage(incoming());
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(chatId);
+      }
+    }
+  }
+}

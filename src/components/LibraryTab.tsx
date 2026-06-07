@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import { useRecall } from '../context/RecallContext';
 import { getAccentClasses } from '../utils/theme';
 import { BaseVaultItem, Collection } from '../types';
-import { Folder, PlayCircle, Globe, FileText, CheckCircle, FolderPlus, Plus, X } from 'lucide-react';
+import { Folder, PlayCircle, Globe, FileText, CheckCircle, FolderPlus, Plus, X, Bookmark } from 'lucide-react';
 
 interface Props {
   onSelectItem: (item: BaseVaultItem) => void;
 }
 
 export const LibraryTab: React.FC<Props> = ({ onSelectItem }) => {
-  const { vaultItems, collections, addManualCollection, user } = useRecall();
+  const { vaultItems, collections, addManualCollection, toggleItemReadLater, user } = useRecall();
   const [libraryType, setLibraryType] = useState<'All' | 'video' | 'website' | 'text' | 'collections'>('All');
   const [selectedCollectionId, setSelectedCollectionId] = useState<string | null>(null);
   
@@ -176,8 +176,19 @@ export const LibraryTab: React.FC<Props> = ({ onSelectItem }) => {
                     </div>
                   </div>
 
-                  {/* Complete status visual checkbox */}
-                  <div className="shrink-0 flex items-center pr-1.5">
+                  {/* Visual actions: Bookmark + Completed checkbox */}
+                  <div className="shrink-0 flex items-center pr-1.5 gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleItemReadLater(item.id);
+                      }}
+                      className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-zinc-400 hover:text-amber-500 cursor-pointer"
+                      title={item.readLater ? "Remove from Read Later" : "Save to Read Later"}
+                    >
+                      <Bookmark className={`w-4 h-4 ${item.readLater ? 'text-amber-500 fill-amber-500' : ''}`} />
+                    </button>
                     {item.completed ? (
                       <CheckCircle className="w-4 h-4 text-emerald-400" />
                     ) : (
